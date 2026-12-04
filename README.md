@@ -1,13 +1,49 @@
-# Telegram-бот на бесплатном тарифе Render
+# SRM Cloud Bot
 
-Render собирает Docker-образ из этой ветки, выдаёт HTTPS-адрес и запускает приложение. Бот регистрирует этот адрес в Telegram и отвечает на `/start`.
+Telegram-бот отвечает на `/start` сообщением «Привет! Бот работает.». Открой [@srm_cloud_bot в Telegram](https://t.me/srm_cloud_bot).
 
-1. Открой [Deploy to Render](https://render.com/deploy?repo=https%3A%2F%2Fgithub.com%2Fmufasarian%2Fsecond%2Ftree%2Frender-free) и войди в Render.
-2. Проверь, что в сводке указан один **Web Service** с планом **Free**. В `BOT_TOKEN` введи токен от [BotFather](https://t.me/BotFather). Секрет вебхука Render сгенерирует автоматически.
-3. Подтверди развёртывание. После статуса **Live** открой своего бота в Telegram и отправь `/start`. Ожидаемый ответ — «Привет! Бот работает.»
+| Компонент | Роль в проекте |
+| --- | --- |
+| GitHub | Ветка `main` хранит код и конфигурацию развёртывания |
+| Docker | `Dockerfile` собирает образ из `bot.py` и `requirements.txt` |
+| Render Free | Запускает образ и предоставляет HTTPS-адрес для вебхука Telegram |
+| Docker Compose | Запускает тот же образ в режиме polling на компьютере или виртуальной машине Yandex Cloud |
+| Telegram | Доставляет боту команду и показывает ответ пользователю |
 
-Render переводит бесплатный сервис в сон после 15 минут без входящих запросов. Первое сообщение после паузы может прийти с задержкой. Подробнее в [условиях бесплатного тарифа](https://render.com/docs/free).
+## Запуск на Render
 
-Для локального запуска этого же кода через polling скопируй `.env.example` в `.env`, заполни `BOT_TOKEN` и выполни `docker compose up -d --build`. Используй отдельного бота для локальных проверок, если его вебхук уже подключён к Render.
+1. Открой [Deploy to Render](https://render.com/deploy?repo=https%3A%2F%2Fgithub.com%2Fmufasarian%2Fsecond). Blueprint использует `render.yaml` из ветки `main`.
+2. Выбери **Free** и введи токен [BotFather](https://t.me/BotFather) в поле `BOT_TOKEN`. Render автоматически создаст секрет для проверки входящих запросов Telegram.
+3. После статуса **Live** отправь боту `/start`. Для обновления уже запущенного сервиса выбери **Manual Deploy → Deploy latest commit**.
 
-Инструкция для виртуальной машины Yandex Cloud находится в [ветке `main`](https://github.com/mufasarian/second/tree/main).
+Бесплатный сервис засыпает после 15 минут без запросов. Первое сообщение после паузы может прийти с задержкой. [Условия Render Free](https://render.com/docs/free)
+
+## Запуск через Docker Compose
+
+Для проверки на компьютере подойдёт установленный Docker с Compose. Для серверного запуска можно использовать Ubuntu 24.04 в Yandex Compute Cloud. Стоимость виртуальной машины, диска и публичного IP рассчитывается в Yandex Cloud. [Документация Yandex Compute Cloud](https://yandex.cloud/ru-kz/docs/compute/quickstart/quick-create-linux)
+
+На новой ВМ установи Docker и Git.
+
+```bash
+sudo apt update
+sudo apt install -y git nano docker.io docker-compose-v2
+sudo systemctl enable --now docker
+```
+
+Скачай проект и заполни `BOT_TOKEN` в локальном файле `.env`.
+
+```bash
+git clone https://github.com/mufasarian/second.git
+cd second
+test -e .env || install -m 600 .env.example .env
+nano .env
+```
+
+На ВМ запусти контейнер и проверь журнал.
+
+```bash
+sudo docker compose up -d --build
+sudo docker compose logs --tail=30 bot
+```
+
+На компьютере с Docker Desktop эти команды выполняются без `sudo`. Для локальной проверки параллельно с Render используй токен отдельного тестового бота. Telegram принимает обновления для одного токена через один способ доставки одновременно.
