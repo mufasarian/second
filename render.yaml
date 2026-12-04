@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: telegram-bot-second
+    runtime: docker
+    plan: free
+    branch: render-free
+    autoDeployTrigger: "off"
+    envVars:
+      - key: BOT_TOKEN
+        sync: false
+      - key: WEBHOOK_SECRET
+        generateValue: true

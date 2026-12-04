@@ -1,5 +1,6 @@
 import logging
 import os
+from hashlib import sha256
 
 from telegram import Update
 from telegram.error import InvalidToken
@@ -31,7 +32,12 @@ async def log_startup(application: Application) -> None:
 def main() -> None:
     token = os.environ.get("BOT_TOKEN", "").strip()
     if not token:
-        raise SystemExit("Укажи BOT_TOKEN от BotFather в файле .env.")
+        raise SystemExit("Укажи BOT_TOKEN от BotFather в настройках окружения.")
+
+    public_url = os.environ.get("RENDER_EXTERNAL_URL", "").rstrip("/")
+    webhook_secret = os.environ.get("WEBHOOK_SECRET", "")
+    if public_url and not webhook_secret:
+        raise SystemExit("Укажи WEBHOOK_SECRET в настройках Render.")
 
     handler = logging.StreamHandler()
     handler.setFormatter(TokenRedactingFormatter(token))
@@ -42,9 +48,19 @@ def main() -> None:
     application = Application.builder().token(token).post_init(log_startup).build()
     application.add_handler(CommandHandler("start", start))
     try:
-        application.run_polling(allowed_updates=[Update.MESSAGE])
+        if public_url:
+            application.run_webhook(
+                listen="0.0.0.0",
+                port=int(os.environ.get("PORT", "10000")),
+                url_path="telegram",
+                webhook_url=f"{public_url}/telegram",
+                secret_token=sha256(webhook_secret.encode("utf-8")).hexdigest(),
+                allowed_updates=[Update.MESSAGE],
+            )
+        else:
+            application.run_polling(allowed_updates=[Update.MESSAGE])
     except InvalidToken:
-        raise SystemExit("Telegram отклонил BOT_TOKEN. Проверь значение в .env.") from None
+        raise SystemExit("Telegram отклонил BOT_TOKEN. Проверь настройки окружения.") from None
 
 
 if __name__ == "__main__":
